@@ -27,7 +27,7 @@ public class EntrisClient {
     public static final KeyMapping ROTATE_LEFT = key("left_rotate", InputConstants.KEY_Z);
 
     private static KeyMapping key(String name, int code) {
-        KeyMapping mapping = new KeyMapping("key.entris." + name, InputConstants.Type.KEYBOARD, code, CATEGORY);
+        KeyMapping mapping = new KeyMapping("key.entris." + name, InputConstants.Type.KEYSYM, code, CATEGORY);
         KEYS.add(mapping);
         return mapping;
     }
