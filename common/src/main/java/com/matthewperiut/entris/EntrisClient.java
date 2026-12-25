@@ -37,7 +37,7 @@ public class EntrisClient {
     }
 
     private static EntrisScreen screen() {
-        return Minecraft.getInstance().gui.screen() instanceof EntrisScreen screen ? screen : null;
+        return Minecraft.getInstance().screen instanceof EntrisScreen screen ? screen : null;
     }
 
     public static void receive(Payloads.Config received) {
