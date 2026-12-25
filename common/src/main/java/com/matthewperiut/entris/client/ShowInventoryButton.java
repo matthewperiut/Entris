@@ -1,7 +1,7 @@
 package com.matthewperiut.entris.client;
 
 import com.matthewperiut.entris.Entris;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -25,7 +25,7 @@ public class ShowInventoryButton extends Button {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, open ? SLOT : BUTTON, getX(), getY(), getWidth(), getHeight());
         if (isHovered())
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HIGHLIGHT, getX(), getY(), getWidth(), getHeight());

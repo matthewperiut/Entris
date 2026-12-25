@@ -10,7 +10,7 @@ import com.matthewperiut.entris.client.EntrisScreen;
 import com.matthewperiut.entris.client.LevelInput;
 import com.matthewperiut.entris.client.ShowInventoryButton;
 import com.matthewperiut.entris.game.TetrisGame;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -139,8 +139,8 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
         entris$start.active = !entris$game.running() && entris$problem() == null && entris$level.number() > 0;
     }
 
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/EnchantmentMenu;getGoldCount()I"), cancellable = true)
-    private void entris$noVanillaHints(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/EnchantmentMenu;getGoldCount()I"), cancellable = true)
+    private void entris$noVanillaHints(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (!entris$left)
             ci.cancel();
     }
@@ -163,12 +163,11 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
         return null;
     }
 
-    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-    private void entris$background(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "renderBg", at = @At("HEAD"), cancellable = true)
+    private void entris$background(GuiGraphics graphics, float delta, int mouseX, int mouseY, CallbackInfo ci) {
         if (entris$left)
             return;
         ci.cancel();
-        super.extractBackground(graphics, mouseX, mouseY, delta);
         graphics.blit(RenderPipelines.GUI_TEXTURED, ENTRIS$BACKGROUND, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         entris$game.render(graphics, leftPos + 92, topPos + 155);
         entris$game.renderHold(graphics, leftPos + 45, topPos + 33);
@@ -179,31 +178,31 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         if (entris$left) {
-            super.extractLabels(graphics, mouseX, mouseY);
+            super.renderLabels(graphics, mouseX, mouseY);
             return;
         }
         int dark = 0xFF404040;
-        graphics.text(font, "Entris", titleLabelX + 18, titleLabelY, dark, false);
-        graphics.text(font, "HOLD:", titleLabelX + 5, titleLabelY + 17, dark, false);
+        graphics.drawString(font, "Entris", titleLabelX + 18, titleLabelY, dark, false);
+        graphics.drawString(font, "HOLD:", titleLabelX + 5, titleLabelY + 17, dark, false);
         if (entris$showInventory.open)
             return;
 
-        graphics.text(font, "How much XP?", titleLabelX, titleLabelY + 70, dark, false);
+        graphics.drawString(font, "How much XP?", titleLabelX, titleLabelY + 70, dark, false);
         String typed = entris$level.text().isEmpty() && entris$blink > 4 ? "_" : entris$level.text();
-        graphics.text(font, typed, titleLabelX, titleLabelY + 80, 0xFF55FFFF, false);
+        graphics.drawString(font, typed, titleLabelX, titleLabelY + 80, 0xFF55FFFF, false);
         int seconds = EntrisClient.config.secondsPerLevel() * entris$level.number();
-        graphics.text(font, "    LVL = " + entris$time(seconds), titleLabelX, titleLabelY + 80, dark, false);
+        graphics.drawString(font, "    LVL = " + entris$time(seconds), titleLabelX, titleLabelY + 80, dark, false);
 
         String problem = entris$problem();
         if (problem != null && !entris$game.running())
-            graphics.text(font, problem, titleLabelX, titleLabelY + 91, 0xFFFF5555, false);
+            graphics.drawString(font, problem, titleLabelX, titleLabelY + 91, 0xFFFF5555, false);
 
         if (entris$game.running())
-            graphics.text(font, "NEXT:", titleLabelX, titleLabelY + 118, dark, false);
-        graphics.text(font, "TIME: " + entris$time(entris$game.secondsLeft()), titleLabelX, titleLabelY + 130, dark, false);
-        graphics.text(font, "SCORE: " + entris$game.score, titleLabelX, titleLabelY + 139, dark, false);
+            graphics.drawString(font, "NEXT:", titleLabelX, titleLabelY + 118, dark, false);
+        graphics.drawString(font, "TIME: " + entris$time(entris$game.secondsLeft()), titleLabelX, titleLabelY + 130, dark, false);
+        graphics.drawString(font, "SCORE: " + entris$game.score, titleLabelX, titleLabelY + 139, dark, false);
     }
 
     @Unique

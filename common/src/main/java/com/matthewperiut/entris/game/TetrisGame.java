@@ -4,7 +4,7 @@ import com.matthewperiut.entris.Entris;
 import com.matthewperiut.entris.EntrisClient;
 import com.matthewperiut.entris.Payloads;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -232,7 +232,7 @@ public class TetrisGame {
     }
 
     /** x, y is the bottom-left tile of the board. */
-    public void render(GuiGraphicsExtractor graphics, int x, int y) {
+    public void render(GuiGraphics graphics, int x, int y) {
         if (!started)
             return;
         for (int column = 0; column < 10; column++)
@@ -248,17 +248,17 @@ public class TetrisGame {
         piece(graphics, current, currentX, currentY, x, y, 1.0F);
     }
 
-    public void renderHold(GuiGraphicsExtractor graphics, int x, int y) {
+    public void renderHold(GuiGraphics graphics, int x, int y) {
         if (held != null)
             piece(graphics, held, 0, 0, x, y, 1.0F);
     }
 
-    public void renderNext(GuiGraphicsExtractor graphics, int x, int y) {
+    public void renderNext(GuiGraphics graphics, int x, int y) {
         if (running() && !bag.isEmpty())
             piece(graphics, new Tetromino(bag.peek()), 0, 0, x, y, 1.0F);
     }
 
-    private static void piece(GuiGraphicsExtractor graphics, Tetromino piece, int x, int y, int offsetX, int offsetY, float alpha) {
+    private static void piece(GuiGraphics graphics, Tetromino piece, int x, int y, int offsetX, int offsetY, float alpha) {
         for (int j = 0; j < piece.getTiles().length; j++) {
             for (int i = 0; i < piece.getTiles()[j].length; i++) {
                 Tile tile = piece.getTileAt(i, j);
@@ -268,7 +268,7 @@ public class TetrisGame {
         }
     }
 
-    private static void tile(GuiGraphicsExtractor graphics, Tile tile, int x, int y, float alpha) {
+    private static void tile(GuiGraphics graphics, Tile tile, int x, int y, float alpha) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TILES[tile.ordinal() - 1], x, y, 8, 8, alpha);
     }
 
