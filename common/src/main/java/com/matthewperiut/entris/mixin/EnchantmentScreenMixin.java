@@ -11,11 +11,10 @@ import com.matthewperiut.entris.client.LevelInput;
 import com.matthewperiut.entris.client.ShowInventoryButton;
 import com.matthewperiut.entris.game.TetrisGame;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.PlainTextButton;
-import net.minecraft.client.gui.components.inventory.SlotGroup;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -86,7 +85,7 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     private void entris$init(CallbackInfo ci) {
         entris$vanillaWidgets.clear();
         for (Object child : children())
-            if (child instanceof AbstractWidget widget && !(widget instanceof SlotGroup))
+            if (child instanceof AbstractWidget widget)
                 entris$vanillaWidgets.add(widget);
         entris$listWidgets.clear();
 
@@ -121,10 +120,10 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
         boolean entris = !entris$left;
         Entris.clientEntrisActive = entris;
         for (AbstractWidget widget : entris$vanillaWidgets)
-            widget.setVisible(!entris);
-        entris$back.setVisible(entris && EntrisClient.config.allowNormalEnchanting());
-        entris$showInventory.setVisible(entris);
-        entris$start.setVisible(entris && !entris$showInventory.open);
+            widget.visible = !entris;
+        entris$back.visible = entris && EntrisClient.config.allowNormalEnchanting();
+        entris$showInventory.visible = entris;
+        entris$start.visible = entris && !entris$showInventory.open;
         for (int i = 2; i < menu.slots.size(); i++)
             ((SlotLock) menu.slots.get(i)).entris$setActive(!entris || entris$showInventory.open);
     }
@@ -134,10 +133,16 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
         if (entris$left)
             return;
         for (AbstractWidget widget : entris$vanillaWidgets)
-            widget.setVisible(false);
+            widget.visible = false;
         entris$blink = (entris$blink + 1) % 10;
         entris$game.tick();
         entris$start.active = !entris$game.running() && entris$problem() == null && entris$level.number() > 0;
+    }
+
+    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/EnchantmentMenu;getGoldCount()I"), cancellable = true)
+    private void entris$noVanillaHints(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        if (!entris$left)
+            ci.cancel();
     }
 
     /** Why a game cannot be started, or null. Mirrors the server's checks. */
@@ -159,24 +164,24 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     }
 
     @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-    private void entris$background(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    private void entris$background(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (entris$left)
             return;
         ci.cancel();
-        super.extractBackground(graphics);
-        graphics.blit(GuiPipeline.TEXTURED, ENTRIS$BACKGROUND, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        super.extractBackground(graphics, mouseX, mouseY, delta);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, ENTRIS$BACKGROUND, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         entris$game.render(graphics, leftPos + 92, topPos + 155);
         entris$game.renderHold(graphics, leftPos + 45, topPos + 33);
         if (entris$showInventory.open)
-            graphics.blit(GuiPipeline.TEXTURED, ENTRIS$INVENTORY, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, ENTRIS$INVENTORY, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         else
             entris$game.renderNext(graphics, leftPos + 45, topPos + 134);
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics) {
+    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (entris$left) {
-            super.extractLabels(graphics);
+            super.extractLabels(graphics, mouseX, mouseY);
             return;
         }
         int dark = 0xFF404040;

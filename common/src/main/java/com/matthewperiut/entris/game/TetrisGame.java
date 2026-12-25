@@ -5,10 +5,9 @@ import com.matthewperiut.entris.EntrisClient;
 import com.matthewperiut.entris.Payloads;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
@@ -270,11 +269,11 @@ public class TetrisGame {
     }
 
     private static void tile(GuiGraphicsExtractor graphics, Tile tile, int x, int y, float alpha) {
-        graphics.blitSprite(GuiPipeline.TEXTURED, TILES[tile.ordinal() - 1], x, y, 8, 8, alpha);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TILES[tile.ordinal() - 1], x, y, 8, 8, alpha);
     }
 
     private static void sound(String name) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
-                Holder.direct(SoundEvent.createVariableRangeEvent(Entris.id(name))), 1.0F, 1.0F));
+                SoundEvent.createVariableRangeEvent(Entris.id(name)), 1.0F, 1.0F));
     }
 }
