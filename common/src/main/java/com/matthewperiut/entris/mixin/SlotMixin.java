@@ -1,7 +1,7 @@
 package com.matthewperiut.entris.mixin;
 
-import com.matthewperiut.entris.client.SlotEnabler;
-import net.minecraft.screen.slot.Slot;
+import com.matthewperiut.entris.SlotLock;
+import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -9,36 +9,31 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Slot.class)
-public class SlotMixin implements SlotEnabler {
+public class SlotMixin implements SlotLock {
     @Unique
-    public boolean overriddenEnabled = false;
+    private boolean entris$hidden;
     @Unique
-    public boolean enabled;
-    @Unique
-    boolean overriddenCanTake;
-    @Unique boolean canTake;
+    private boolean entris$locked;
 
     @Override
-    public void setEnabled(boolean enabled) {
-        overriddenEnabled = true;
-        this.enabled = enabled;
+    public void entris$setActive(boolean active) {
+        entris$hidden = !active;
     }
 
     @Override
-    public void setCanTake(boolean canTake) {
-        overriddenCanTake = true;
-        this.canTake = canTake;
+    public void entris$setLocked(boolean locked) {
+        entris$locked = locked;
     }
 
-    @Inject(method = "isEnabled",at = @At("HEAD"), cancellable = true)
-    public void isEnabledModifier(CallbackInfoReturnable<Boolean> cir) {
-        if (overriddenEnabled)
-            cir.setReturnValue(enabled);
+    @Inject(method = "isActive", at = @At("HEAD"), cancellable = true)
+    private void entris$isActive(CallbackInfoReturnable<Boolean> cir) {
+        if (entris$hidden)
+            cir.setReturnValue(false);
     }
 
-    @Inject(method = "canTakeItems",at = @At("HEAD"), cancellable = true)
-    public void canTakeItemsModifier(CallbackInfoReturnable<Boolean> cir) {
-        if (overriddenCanTake)
-            cir.setReturnValue(canTake);
+    @Inject(method = "mayPickup", at = @At("HEAD"), cancellable = true)
+    private void entris$mayPickup(CallbackInfoReturnable<Boolean> cir) {
+        if (entris$locked)
+            cir.setReturnValue(false);
     }
 }

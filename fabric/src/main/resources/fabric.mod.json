@@ -4,28 +4,21 @@
   "version": "${version}",
   "name": "Entris",
   "description": "More Exciting Enchanting",
-  "authors": [
-    "Slainlight"
-  ],
+  "authors": ["Slainlight"],
   "contact": {
-    "sources": "https://github.com/matthewperiut/entris"
+    "sources": "https://github.com/matthewperiut/entris",
+    "issues": "https://github.com/matthewperiut/entris/issues"
   },
   "license": "MIT",
   "icon": "assets/entris/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": [
-      "com.matthewperiut.entris.fabric.EntrisFabric"
-    ],
-    "client": [
-      "com.matthewperiut.entris.fabric.EntrisClientFabric"
-    ]
+    "main": ["com.matthewperiut.entris.fabric.EntrisFabric"],
+    "client": ["com.matthewperiut.entris.fabric.EntrisClientFabric"]
   },
-  "mixins": [
-    "entris-common.mixins.json"
-  ],
+  "mixins": ["entris.mixins.json"],
   "depends": {
-    "fabric": "*",
-    "minecraft": [">=1.21.2"]
+    "fabric-api": "*",
+    "minecraft": [">=26.4 <26.5"]
   }
 }

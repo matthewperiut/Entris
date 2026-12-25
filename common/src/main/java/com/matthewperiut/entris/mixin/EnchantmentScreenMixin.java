@@ -1,381 +1,330 @@
 package com.matthewperiut.entris.mixin;
 
+import com.matthewperiut.entris.Enchantments;
 import com.matthewperiut.entris.Entris;
-import com.matthewperiut.entris.client.*;
-import com.matthewperiut.entris.config.EntrisConfig;
-import com.matthewperiut.entris.enchantment.EnchantmentHelp;
+import com.matthewperiut.entris.EntrisClient;
+import com.matthewperiut.entris.EntrisServer;
+import com.matthewperiut.entris.Payloads;
+import com.matthewperiut.entris.SlotLock;
+import com.matthewperiut.entris.client.EntrisScreen;
+import com.matthewperiut.entris.client.LevelInput;
+import com.matthewperiut.entris.client.ShowInventoryButton;
 import com.matthewperiut.entris.game.TetrisGame;
-import com.matthewperiut.entris.network.ClientNetworkHelper;
-import com.matthewperiut.entris.network.payload.RequestEntrisEnchantsPayload;
-import com.matthewperiut.entris.network.payload.RequestStartEntrisPayload;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.EnchantmentScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.widget.PressableTextWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.EnchantmentScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.PlainTextButton;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.EnchantmentMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
-
-import static com.matthewperiut.entris.BookShelvesUtil.countBookShelves;
-import static com.matthewperiut.entris.enchantment.EnchantmentHelp.*;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 @Mixin(EnchantmentScreen.class)
-abstract public class EnchantmentScreenMixin extends HandledScreen<EnchantmentScreenHandler> implements ClientEntrisInterface {
-    @Shadow protected abstract void drawBackground(DrawContext context, float delta, int mouseX, int mouseY);
-
-    private static final Text GO_BACK = Text.literal("Take Me Back!");
-
-    PressableTextWidget RegularEnchantingButton;
-    ShowInventoryButton showInventoryButton;
-    StartGameButton startGameButton;
-    SubmitEnchantmentsButton submitEnchantmentButton;
+public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<EnchantmentMenu> implements EntrisScreen {
+    @Unique
+    private static final int ENTRIS$PAGE_SIZE = 11;
+    @Unique
+    private static final Identifier ENTRIS$BACKGROUND = Entris.id("textures/gui/container/entris.png");
+    @Unique
+    private static final Identifier ENTRIS$INVENTORY = Entris.id("textures/gui/container/inventory.png");
 
     @Unique
-    ArrayList<EnchantmentSelectButton> enchantmentSelectButtons = new ArrayList<>();
+    private final List<AbstractWidget> entris$vanillaWidgets = new ArrayList<>();
+    @Unique
+    private final List<AbstractWidget> entris$listWidgets = new ArrayList<>();
+    @Unique
+    private final List<Holder<Enchantment>> entris$available = new ArrayList<>();
+    @Unique
+    private final Map<Holder<Enchantment>, Integer> entris$chosen = new LinkedHashMap<>();
+    @Unique
+    private final LevelInput entris$level = new LevelInput();
+    @Unique
+    private TetrisGame entris$game = new TetrisGame();
+    @Unique
+    private Button entris$start;
+    @Unique
+    private ShowInventoryButton entris$showInventory;
+    @Unique
+    private Button entris$back;
+    @Unique
+    private boolean entris$picking;
+    @Unique
+    private boolean entris$left;
+    @Unique
+    private int entris$page;
+    @Unique
+    private int entris$maxLevels;
+    @Unique
+    private int entris$blink;
 
-    boolean showInventory = false;
-
-    int bookshelveMaxLevel = 4;
+    public EnchantmentScreenMixin(EnchantmentMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title);
+    }
 
     @Inject(method = "init", at = @At("TAIL"))
-    private void init(CallbackInfo ci) {
-        setEntris(true);
-        updateSlotDownStatus();
-        bookshelveMaxLevel = (int) (4 + (1.74*countBookShelves(MinecraftClient.getInstance().player)));
+    private void entris$init(CallbackInfo ci) {
+        entris$vanillaWidgets.clear();
+        for (Object child : children())
+            if (child instanceof AbstractWidget widget && !(widget instanceof SlotGroup))
+                entris$vanillaWidgets.add(widget);
+        entris$listWidgets.clear();
 
-        int x = (this.width - this.entrisBackgroundWidth) / 2;
-        int y = (this.height - this.entrisBackgroundHeight) / 2;
-        int i = this.textRenderer.getWidth(GO_BACK);
-        int j = this.width - i - 2;
+        entris$maxLevels = EntrisServer.maxLevels(EntrisServer.countBookShelves(minecraft.player));
 
-        if (EntrisConfig.getAllowNormalEnchanting()) {
-            RegularEnchantingButton = this.addDrawableChild(new PressableTextWidget(x + 1, y - 10, i, 10, GO_BACK, (button) -> {
-                setEntris(false);
-                RegularEnchantingButton.active = false;
-                RegularEnchantingButton.visible = false;
-                showInventoryButton.visible = false;
-                showInventoryButton.active = false;
-                startGameButton.visible = false;
-                startGameButton.active = false;
-                updateSlotDownStatus();
-                Entris.disableRegularEnchanting = false;
-                clearEnchantmentList();
-            }, this.textRenderer));
-        }
+        entris$showInventory = addRenderableWidget(new ShowInventoryButton(leftPos + 54, topPos + 46, button -> {
+            entris$showInventory.open = !entris$showInventory.open;
+            setFocused(null);
+            entris$layout();
+        }));
+        entris$start = addRenderableWidget(Button.builder(Component.literal("START"), button -> {
+            setFocused(null);
+            entris$clearList();
+            EntrisClient.send(new Payloads.Start(entris$level.number()));
+        }).bounds(leftPos + 15, topPos + 106, 50, 12).build());
+        entris$start.active = false;
 
-        showInventoryButton = this.addDrawableChild(new ShowInventoryButton(x + 54, y + 46, (button -> {
-            showInventory = !showInventory;
-            showInventoryButton.openChest = showInventory;
-            startGameButton.visible = !showInventory;
-            startGameButton.active = !showInventory;
-            updateSlotDownStatus();
-        })));
+        Component goBack = Component.literal("Take Me Back!");
+        entris$back = addRenderableWidget(new PlainTextButton(leftPos + 1, topPos - 10, font.width(goBack), 10, goBack, button -> {
+            entris$left = true;
+            entris$clearList();
+            entris$layout();
+        }, font));
 
-        startGameButton = this.addDrawableChild(new StartGameButton(x + 15, y + 106, (button -> {
-            ClientNetworkHelper.send(new RequestStartEntrisPayload(numberHolder.getNumber()));
-            clearEnchantmentList();
-        })));
-
-        submitEnchantmentButton = this.addDrawableChild(new SubmitEnchantmentsButton(x + 92, y + 150, (button -> {
-
-            ArrayList<String> enchantments = new ArrayList<>();
-
-            for (EnchantmentSelectButton e : enchantmentSelectButtons) {
-                if (e.number > 0) {
-                    enchantments.add(EnchantmentHelp.getEnchantmentIdStr(MinecraftClient.getInstance().world, e.enchantment) + " " + e.number);
-                }
-            }
-
-            ClientNetworkHelper.send(new RequestEntrisEnchantsPayload(enchantments));
-
-            clearEnchantmentList();
-            MinecraftClient.getInstance().player.playSound(SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE);
-        })));
-        submitEnchantmentButton.visible = false;
-        submitEnchantmentButton.active = false;
-
-        startGameButton.active = false;
-        Entris.disableRegularEnchanting = true;
+        entris$layout();
+        entris$rebuildList();
     }
 
-    public void clearEnchantmentList() {
-        for (EnchantmentSelectButton e : enchantmentSelectButtons) {
-            remove(e);
-        }
-        enchantmentSelectButtons.clear();
-        submitEnchantmentButton.visible = false;
-        submitEnchantmentButton.active = false;
-    }
-
-    public void refreshEnchantmentList() {
-        clearEnchantmentList();
-
-        ItemStack itemStack = handler.slots.getFirst().getStack();
-        if (itemStack != null) {
-            Enchantment[] enchantments = getPossibleEnchantments(MinecraftClient.getInstance().world, itemStack);
-
-            int ct = 0;
-            for (Enchantment enchantment : enchantments) {
-
-                if (disallowedEnchanting(enchantment))
-                    continue;
-
-                EnchantmentSelectButton b = this.addDrawableChild(new EnchantmentSelectButton(x + 92, y + 3 + (12 * ct), enchantment, (button -> {
-                    if (tetrisGame.getScore() >= EntrisConfig.getPointsPerEnchant()) {
-                        World world = MinecraftClient.getInstance().world;
-                        if (rejectEnchantment(world, enchantmentSelectButtons, ((EnchantmentSelectButton)button))) {
-                            return;
-                        }
-                        if (((EnchantmentSelectButton)button).increment()) {
-                            tetrisGame.score -= EntrisConfig.getPointsPerEnchant();
-                            updateAvailableEnchantButtons(world, enchantmentSelectButtons);
-                        }
-                    }
-                })));
-
-                enchantmentSelectButtons.add(b);
-
-                ct++;
-            }
-
-            submitEnchantmentButton.visible = !enchantmentSelectButtons.isEmpty();
-            submitEnchantmentButton.active = !enchantmentSelectButtons.isEmpty();
-        }
-    }
-
-    public void beginGame() {
-        if (!tetrisGame.isStarted && !tetrisGame.gameOver)
-            tetrisGame.startGame(numberHolder.getNumber() * EntrisConfig.getSecondsPerLevel());
-        else if (tetrisGame.gameOver) {
-            tetrisGame = new TetrisGame();
-            tetrisGame.startGame(numberHolder.getNumber() * EntrisConfig.getSecondsPerLevel());
-        }
-    }
-    public void errorHandling() {
-        close();
-    }
-
-    public void validifyScore(int score) {
-        tetrisGame.score = score;
-        refreshEnchantmentList();
-    }
-
-    public EnchantmentScreenMixin(EnchantmentScreenHandler handler, PlayerInventory inventory, Text title) {
-        super(handler, inventory, title);
-    }
-
-    private static final Identifier ENTRIS = Identifier.of(Entris.MOD_ID, "textures/gui/container/entris.png");
-    private static final Identifier INVENTORY = Identifier.of(Entris.MOD_ID, "textures/gui/container/inventory.png");
-
+    /** Shows either the Entris widgets and slots, or the vanilla ones. */
     @Unique
-    protected int entrisBackgroundWidth = 176;
-    @Unique
-    protected int entrisBackgroundHeight = 166;
-
-    @Inject(method = "drawBackground", at = @At("HEAD"), cancellable = true)
-    protected void changeDrawBackground(DrawContext context, float delta, int mouseX, int mouseY, CallbackInfo ci) {
-        if (enableEntris) {
-            int i = (this.width - this.entrisBackgroundWidth) / 2;
-            int j = (this.height - this.entrisBackgroundHeight) / 2;
-            context.drawTexture(RenderLayer::getGuiTextured, ENTRIS, i, j, 0.0F, 0.0F, this.entrisBackgroundWidth, this.entrisBackgroundHeight, 256, 256);
-
-//            context.drawTexture(ENTRIS, i, j, 0, 0, this.entrisBackgroundWidth, this.entrisBackgroundHeight);
-
-            int x = (this.width - this.entrisBackgroundWidth) / 2;
-            int y = (this.height - this.entrisBackgroundHeight) / 2;
-            tetrisGame.render(context, x + 92, y + 155);
-            if (tetrisGame.holdTetrominoDisplay != null) {
-                tetrisGame.renderTetromino(context, tetrisGame.holdTetrominoDisplay, 0, 0, x + 45, y + 33);
-            }
-
-            if (showInventory)
-                context.drawTexture(RenderLayer::getGuiTextured, INVENTORY, i, j, 0.0F, 0.0F, this.entrisBackgroundWidth, this.entrisBackgroundHeight, 256, 256);
-
-            ci.cancel();
-        }
+    private void entris$layout() {
+        boolean entris = !entris$left;
+        Entris.clientEntrisActive = entris;
+        for (AbstractWidget widget : entris$vanillaWidgets)
+            widget.setVisible(!entris);
+        entris$back.setVisible(entris && EntrisClient.config.allowNormalEnchanting());
+        entris$showInventory.setVisible(entris);
+        entris$start.setVisible(entris && !entris$showInventory.open);
+        for (int i = 2; i < menu.slots.size(); i++)
+            ((SlotLock) menu.slots.get(i)).entris$setActive(!entris || entris$showInventory.open);
     }
 
-    @Unique
-    TetrisGame tetrisGame = new TetrisGame();
-
-    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/EnchantmentScreenHandler;getLapisCount()I"), cancellable = true)
-    public void render(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if (enableEntris) {
-            ci.cancel();
-        }
+    @Inject(method = "containerTick", at = @At("TAIL"))
+    private void entris$tick(CallbackInfo ci) {
+        if (entris$left)
+            return;
+        for (AbstractWidget widget : entris$vanillaWidgets)
+            widget.setVisible(false);
+        entris$blink = (entris$blink + 1) % 10;
+        entris$game.tick();
+        entris$start.active = !entris$game.running() && entris$problem() == null && entris$level.number() > 0;
     }
 
+    /** Why a game cannot be started, or null. Mirrors the server's checks. */
     @Unique
-    private boolean enableEntris = false;
-    @Unique
-    private boolean slotsDown = false;
-    @Unique
-    private void setEntris(boolean state) {
-        enableEntris = state;
-        updateSlotDownStatus();
+    private String entris$problem() {
+        if (minecraft.player.hasInfiniteMaterials())
+            return null;
+        int levels = entris$level.number();
+        ItemStack stack = menu.getSlot(0).getItem();
+        int lapis = (levels + 9) / 10;
+        if (minecraft.player.experienceLevel < levels) return "NOT ENOUGH XP";
+        if (levels > entris$maxLevels) return "^XP MORE BOOKS";
+        if (stack.isEmpty()) return "NEED ITEM";
+        if (stack.isEnchanted()) return "HAS ENCHANT";
+        if (!stack.isEnchantable()) return "CANT ENCHANT";
+        if (stack.is(Items.BOOK)) return "NO BOOKS";
+        if (menu.getGoldCount() < lapis) return "NEEDS " + lapis + " LAPIS";
+        return null;
     }
 
-    @Unique
-    private void updateSlotDownStatus() {
-
-        for (int i = 2; i < ((EnchantmentScreenHandler)this.handler).slots.size(); i++)
-        {
-            Slot slot = ((EnchantmentScreenHandler) this.handler).slots.get(i);
-            if (enableEntris) {
-                if (showInventory) {
-                    ((SlotEnabler) slot).setEnabled(true);
-                } else {
-                    ((SlotEnabler) slot).setEnabled(false);
-                }
-            } else {
-                ((SlotEnabler) slot).setEnabled(true);
-            }
-        }
+    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
+    private void entris$background(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (entris$left)
+            return;
+        ci.cancel();
+        super.extractBackground(graphics);
+        graphics.blit(GuiPipeline.TEXTURED, ENTRIS$BACKGROUND, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        entris$game.render(graphics, leftPos + 92, topPos + 155);
+        entris$game.renderHold(graphics, leftPos + 45, topPos + 33);
+        if (entris$showInventory.open)
+            graphics.blit(GuiPipeline.TEXTURED, ENTRIS$INVENTORY, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        else
+            entris$game.renderNext(graphics, leftPos + 45, topPos + 134);
     }
-
-    @Inject(method = "doTick", at = @At("HEAD"), cancellable = true)
-    private void doTick(CallbackInfo ci) {
-        if (enableEntris) {
-            if (handle == -1) {
-                regenerateHandle();
-            }
-
-            blinkCounter++;
-            if (blinkCounter > 9) {
-                blinkCounter = 0;
-            }
-
-            try {
-                tetrisGame.tick();
-                tetrisGame.continuousInput(handle);
-            } catch (Exception e) {
-                regenerateHandle();
-            }
-
-            ci.cancel();
-        }
-    }
-
-    int blinkCounter = 0;
-    @Override
-    protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        if (!enableEntris)
-            super.drawForeground(context, mouseX, mouseY);
-        else {
-            context.drawText(this.textRenderer, "Entris", this.titleX + 18, this.titleY, 0x404040, false);
-            context.drawText(this.textRenderer, "HOLD:", this.titleX + 5, this.titleY + 17, 0x404040, false);
-            if (!showInventory) {
-                context.drawText(this.textRenderer, "How much XP?", this.titleX, this.titleY + 70, 0x404040, false);
-                if (numberHolder.getNumberStr().isEmpty() && blinkCounter > 5) {
-                    context.drawText(this.textRenderer, "_", this.titleX, this.titleY + 80, 0x55FFFF, false);
-                } else {
-                    context.drawText(this.textRenderer, numberHolder.getNumberStr(), this.titleX, this.titleY + 80, 0x55FFFF, false);
-                }
-                int total_seconds = EntrisConfig.getSecondsPerLevel() * numberHolder.getNumber();
-                int seconds = total_seconds % 60 ;
-                int minutes = (int) Math.floor(total_seconds / 60.0);
-                context.drawText(this.textRenderer, "    LVL = " + minutes + ":" + String.format("%02d", seconds), this.titleX, this.titleY + 80, 0x404040, false);
-                int neededLapis = (int) Math.ceil(numberHolder.getNumber() / 10.f);
-                if (tetrisGame.isStarted && !tetrisGame.gameOver) {
-                    startGameButton.active = false;
-                } else {
-                    if (!MinecraftClient.getInstance().player.isCreative()) {
-                        if (MinecraftClient.getInstance().player.experienceLevel < numberHolder.getNumber() && !MinecraftClient.getInstance().player.isCreative() ) {
-                            context.drawText(this.textRenderer, "NOT ENOUGH XP", this.titleX, this.titleY + 91, 0xFF5555, false);
-                        }
-                        else if (numberHolder.getNumber() > bookshelveMaxLevel){
-                            context.drawText(this.textRenderer, "^XP MORE BOOKS", this.titleX - 3, this.titleY + 91, 0xFF5555, false);
-                        }
-                        else if (handler.getSlot(0).getStack().isEmpty()){
-                            context.drawText(this.textRenderer, "NEED ITEM", this.titleX, this.titleY + 91, 0xFF5555, false);
-                        }
-                        else if (handler.getSlot(0).getStack().hasEnchantments()){
-                            context.drawText(this.textRenderer, "HAS ENCHANT", this.titleX, this.titleY + 91, 0xFF5555, false);
-                        }
-                        else if (!handler.getSlot(0).getStack().isEnchantable()){
-                            context.drawText(this.textRenderer, "CANT ENCHANT", this.titleX, this.titleY + 91, 0xFF5555, false);
-                        }
-                        else if (handler.getSlot(0).getStack().getItem() == Items.BOOK){
-                            context.drawText(this.textRenderer, "NO BOOKS", this.titleX, this.titleY + 91, 0xFF5555, false);
-                        }
-                        else if (handler.getLapisCount() < neededLapis) {
-                            context.drawText(this.textRenderer, "NEEDS " + neededLapis + " LAPIS", this.titleX, this.titleY + 91, 0xFF5555, false);
-                        } else {
-                            if (numberHolder.getNumber() > 0)
-                                startGameButton.active = true;
-                            else
-                                startGameButton.active = false;
-                        }
-                    } else {
-                        startGameButton.active = true;
-                    }
-                }
-
-                //handler.onButtonClick()
-
-                context.drawText(this.textRenderer, "TIME: " + tetrisGame.getMinutes() + ":" + String.format("%02d", tetrisGame.getSeconds()), this.titleX, this.titleY + 130, 0x404040, false);
-                context.drawText(this.textRenderer, "SCORE: " + tetrisGame.getScore(), this.titleX, this.titleY + 139, 4210752, false);
-            }
-        }
-    }
-
-    @Unique
-    LevelInput numberHolder = new LevelInput();
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == 256 && this.shouldCloseOnEsc()) {
-            this.close();
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
+        if (entris$left) {
+            super.extractLabels(graphics);
+            return;
+        }
+        int dark = 0xFF404040;
+        graphics.text(font, "Entris", titleLabelX + 18, titleLabelY, dark, false);
+        graphics.text(font, "HOLD:", titleLabelX + 5, titleLabelY + 17, dark, false);
+        if (entris$showInventory.open)
+            return;
+
+        graphics.text(font, "How much XP?", titleLabelX, titleLabelY + 70, dark, false);
+        String typed = entris$level.text().isEmpty() && entris$blink > 4 ? "_" : entris$level.text();
+        graphics.text(font, typed, titleLabelX, titleLabelY + 80, 0xFF55FFFF, false);
+        int seconds = EntrisClient.config.secondsPerLevel() * entris$level.number();
+        graphics.text(font, "    LVL = " + entris$time(seconds), titleLabelX, titleLabelY + 80, dark, false);
+
+        String problem = entris$problem();
+        if (problem != null && !entris$game.running())
+            graphics.text(font, problem, titleLabelX, titleLabelY + 91, 0xFFFF5555, false);
+
+        if (entris$game.running())
+            graphics.text(font, "NEXT:", titleLabelX, titleLabelY + 118, dark, false);
+        graphics.text(font, "TIME: " + entris$time(entris$game.secondsLeft()), titleLabelX, titleLabelY + 130, dark, false);
+        graphics.text(font, "SCORE: " + entris$game.score, titleLabelX, titleLabelY + 139, dark, false);
+    }
+
+    @Unique
+    private static String entris$time(int seconds) {
+        return seconds / 60 + ":" + String.format("%02d", seconds % 60);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (entris$left || event.isEscape())
+            return super.keyPressed(event);
+        if (entris$picking && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+            entris$submit();
             return true;
         }
-        else if (this.client.options.inventoryKey.matchesKey(keyCode, scanCode)) {
-            this.close();
+        // Game keys come first so a binding shared with the inventory key does not close the screen.
+        if (entris$game.keyPressed(event))
+            return true;
+        if (minecraft.options.keyInventory.matches(event)) {
+            onClose();
             return true;
         }
-        if (enableEntris) {
-            if(tetrisGame.input(keyCode, scanCode, modifiers)) {
-                return true;
-            }
-
-            if (keyCode == GLFW_KEY_SPACE)
-                return true;
-
-            numberHolder.input(keyCode);
-        }
-        return false; // Handle other keys as usual
-    }
-
-    private static long handle = -1;
-
-    @Unique
-    void regenerateHandle() {
-        MinecraftClient gameInstance = MinecraftClient.getInstance();
-        handle = gameInstance.getWindow().getHandle();
+        entris$level.input(event.key());
+        return true;
     }
 
     @Override
-    public void handleVanillaEnchantingAllowance(boolean r) {
-        if (RegularEnchantingButton != null) {
-            RegularEnchantingButton.active = r;
-            RegularEnchantingButton.visible = r;
+    public boolean keyReleased(KeyEvent event) {
+        entris$game.keyReleased(event);
+        return super.keyReleased(event);
+    }
+
+    @Override
+    public void removed() {
+        Entris.clientEntrisActive = false;
+        super.removed();
+    }
+
+    @Override
+    public void entris$allow(boolean allow) {
+        if (!allow) {
+            onClose();
+            return;
         }
+        entris$game = new TetrisGame();
+        entris$game.start(entris$level.number() * EntrisClient.config.secondsPerLevel());
+    }
+
+    @Override
+    public void entris$score(int score) {
+        entris$game.score = score;
+        entris$clearList();
+        entris$available.addAll(Enchantments.available(minecraft.level.registryAccess(),
+                menu.getSlot(0).getItem(), EntrisClient.config.disabledEnchantments()));
+        entris$picking = true;
+        entris$rebuildList();
+    }
+
+    @Unique
+    private void entris$clearList() {
+        entris$picking = false;
+        entris$page = 0;
+        entris$available.clear();
+        entris$chosen.clear();
+        entris$rebuildList();
+    }
+
+    @Unique
+    private void entris$rebuildList() {
+        entris$listWidgets.forEach(this::removeWidget);
+        entris$listWidgets.clear();
+        if (!entris$picking)
+            return;
+
+        int pages = Math.max(1, (entris$available.size() + ENTRIS$PAGE_SIZE - 1) / ENTRIS$PAGE_SIZE);
+        entris$page = Math.floorMod(entris$page, pages);
+        int first = entris$page * ENTRIS$PAGE_SIZE;
+        for (int i = first; i < Math.min(first + ENTRIS$PAGE_SIZE, entris$available.size()); i++) {
+            Holder<Enchantment> holder = entris$available.get(i);
+            int level = entris$chosen.getOrDefault(holder, 0);
+            Component label = level == 0 ? holder.value().description() : Enchantment.getFullname(holder, level);
+            Button button = entris$listButton(label, 92, 3 + 12 * (i - first), 81, () -> entris$pick(holder));
+            button.active = level > 0 || Enchantments.compatible(holder, entris$chosen.keySet());
+        }
+        if (pages > 1) {
+            entris$listButton(Component.literal("<"), 92, 138, 20, () -> entris$page--);
+            entris$listButton(Component.literal((entris$page + 1) + "/" + pages), 113, 138, 39, () -> {
+            }).active = false;
+            entris$listButton(Component.literal(">"), 153, 138, 20, () -> entris$page++);
+        }
+        entris$listButton(Component.literal("ENCHANT"), 92, 150, 81, this::entris$submit);
+    }
+
+    @Unique
+    private Button entris$listButton(Component label, int x, int y, int width, Runnable action) {
+        Button button = addRenderableWidget(Button.builder(label, pressed -> {
+            setFocused(null);
+            action.run();
+            entris$rebuildList();
+        }).bounds(leftPos + x, topPos + y, width, 12).build());
+        entris$listWidgets.add(button);
+        return button;
+    }
+
+    /** Click buys the next level, shift-click refunds the enchantment. */
+    @Unique
+    private void entris$pick(Holder<Enchantment> holder) {
+        int cost = EntrisClient.config.pointsPerEnchant();
+        int level = entris$chosen.getOrDefault(holder, 0);
+        if (minecraft.hasShiftDown()) {
+            entris$game.score += level * cost;
+            entris$chosen.remove(holder);
+        } else if (level < holder.value().getMaxLevel() && entris$game.score >= cost
+                && Enchantments.compatible(holder, entris$chosen.keySet())) {
+            entris$chosen.put(holder, level + 1);
+            entris$game.score -= cost;
+        }
+    }
+
+    @Unique
+    private void entris$submit() {
+        List<String> requested = new ArrayList<>();
+        entris$chosen.forEach((holder, level) -> requested.add(holder.getRegisteredName() + " " + level));
+        EntrisClient.send(new Payloads.Enchant(requested));
+        if (!requested.isEmpty())
+            minecraft.player.playSound(SoundEvents.ENCHANTMENT_TABLE_USE, 1.0F, 1.0F);
+        entris$clearList();
     }
 }

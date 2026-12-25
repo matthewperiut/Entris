@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "com.matthewperiut.entris.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "client": [
+    "EnchantmentScreenMixin",
+    "KeyEntryMixin"
+  ],
+  "mixins": [
+    "EnchantingTableBlockMixin",
+    "EnchantmentMenuMixin",
+    "SlotMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

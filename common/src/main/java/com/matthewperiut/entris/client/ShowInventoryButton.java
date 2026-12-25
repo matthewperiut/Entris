@@ -1,51 +1,34 @@
 package com.matthewperiut.entris.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ButtonTextures;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.MathHelper;
+import com.matthewperiut.entris.Entris;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
-import java.util.function.Supplier;
+public class ShowInventoryButton extends Button {
+    private static final Identifier BUTTON = sprite("chest_button");
+    private static final Identifier SLOT = sprite("chest_slot");
+    private static final Identifier HIGHLIGHT = sprite("chest_highlight");
+    private static final Identifier OPEN = sprite("chest_open");
+    private static final Identifier CLOSED = sprite("chest");
 
-import static com.matthewperiut.entris.Entris.MOD_ID;
+    public boolean open;
 
-public class ShowInventoryButton extends ButtonWidget {
+    public ShowInventoryButton(int x, int y, OnPress onPress) {
+        super(x, y, 18, 18, Component.literal("Show Inventory"), onPress, DEFAULT_NARRATION);
+    }
 
-    Identifier CHEST_BUTTON = Identifier.of(MOD_ID, "container/enchanting_table/chest_button");
-    Identifier CHEST_SLOT = Identifier.of(MOD_ID, "container/enchanting_table/chest_slot");
-    Identifier CHEST_HIGHLIGHT = Identifier.of(MOD_ID, "container/enchanting_table/chest_highlight");
-
-    Identifier CHEST_OPEN = Identifier.of(MOD_ID, "container/enchanting_table/chest_open");
-    Identifier CHEST = Identifier.of(MOD_ID, "container/enchanting_table/chest");
-
-    public ShowInventoryButton(int x, int y, PressAction onPress) {
-        super(x, y, 18, 18, Text.empty(), onPress, new NarrationSupplier() {
-            @Override
-            public MutableText createNarrationMessage(Supplier<MutableText> textSupplier) {
-                return getNarrationMessage(Text.literal("Show Inventory"));
-            }
-        });
+    private static Identifier sprite(String name) {
+        return Entris.id("container/enchanting_table/" + name);
     }
 
     @Override
-    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-        MinecraftClient minecraft = MinecraftClient.getInstance();
-//        RenderSystem.enableBlend();
-//        RenderSystem.enableDepthTest();
-
-        context.drawGuiTexture(RenderLayer::getGuiTextured, openChest ? CHEST_SLOT : CHEST_BUTTON, this.getX(), this.getY(), this.getWidth(), this.getHeight(), ColorHelper.getWhite(this.alpha));
-        if (hovered)
-            context.drawGuiTexture(RenderLayer::getGuiTextured, CHEST_HIGHLIGHT, this.getX(), this.getY(), this.getWidth(), this.getHeight(), ColorHelper.getWhite(this.alpha));
-
-        context.drawGuiTexture(RenderLayer::getGuiTextured, openChest ? CHEST_OPEN : CHEST, this.getX(), this.getY(), this.getWidth(), this.getHeight(), ColorHelper.getWhite(this.alpha));
+    protected void extractContents(GuiGraphicsExtractor graphics) {
+        graphics.blitSprite(GuiPipeline.TEXTURED, open ? SLOT : BUTTON, getX(), getY(), getWidth(), getHeight());
+        if (isHovered())
+            graphics.blitSprite(GuiPipeline.TEXTURED, HIGHLIGHT, getX(), getY(), getWidth(), getHeight());
+        graphics.blitSprite(GuiPipeline.TEXTURED, open ? OPEN : CLOSED, getX(), getY(), getWidth(), getHeight());
     }
-
-    public boolean openChest = false;
 }
