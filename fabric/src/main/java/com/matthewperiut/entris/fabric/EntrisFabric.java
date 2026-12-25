@@ -13,12 +13,12 @@ public class EntrisFabric implements ModInitializer {
     public void onInitialize() {
         Entris.init(FabricLoader.getInstance().getConfigDir());
 
-        PayloadTypeRegistry.clientboundPlay().register(Payloads.Config.TYPE, Payloads.Config.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(Payloads.Allow.TYPE, Payloads.Allow.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(Payloads.Score.TYPE, Payloads.Score.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(Payloads.Start.TYPE, Payloads.Start.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(Payloads.Finish.TYPE, Payloads.Finish.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(Payloads.Enchant.TYPE, Payloads.Enchant.CODEC);
+        PayloadTypeRegistry.playS2C().register(Payloads.Config.TYPE, Payloads.Config.CODEC);
+        PayloadTypeRegistry.playS2C().register(Payloads.Allow.TYPE, Payloads.Allow.CODEC);
+        PayloadTypeRegistry.playS2C().register(Payloads.Score.TYPE, Payloads.Score.CODEC);
+        PayloadTypeRegistry.playC2S().register(Payloads.Start.TYPE, Payloads.Start.CODEC);
+        PayloadTypeRegistry.playC2S().register(Payloads.Finish.TYPE, Payloads.Finish.CODEC);
+        PayloadTypeRegistry.playC2S().register(Payloads.Enchant.TYPE, Payloads.Enchant.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(Payloads.Start.TYPE, (payload, context) ->
                 context.server().execute(() -> EntrisServer.start(context.player(), payload.levels())));

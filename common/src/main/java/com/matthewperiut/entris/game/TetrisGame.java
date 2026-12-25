@@ -4,11 +4,9 @@ import com.matthewperiut.entris.Entris;
 import com.matthewperiut.entris.EntrisClient;
 import com.matthewperiut.entris.Payloads;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 import java.util.ArrayList;
@@ -23,9 +21,9 @@ public class TetrisGame {
         NONE, BLUE, GREEN, LIGHT_BLUE, ORANGE, PURPLE, RED, YELLOW
     }
 
-    private static final Identifier[] TILES = Arrays.stream(Tile.values()).skip(1)
+    private static final ResourceLocation[] TILES = Arrays.stream(Tile.values()).skip(1)
             .map(tile -> Entris.id("container/enchanting_table/tile_" + tile.name().toLowerCase(java.util.Locale.ROOT)))
-            .toArray(Identifier[]::new);
+            .toArray(ResourceLocation[]::new);
 
     private final Tile[][] screen = new Tile[10][24];
     private final LinkedList<Tetromino.Shape> bag = new LinkedList<>();
@@ -98,46 +96,46 @@ public class TetrisGame {
         }
     }
 
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int key, int scan) {
         if (!running())
             return false;
-        if (EntrisClient.LEFT.matches(event)) {
+        if (EntrisClient.LEFT.matches(key, scan)) {
             if (!leftHeld) {
                 if (move(-1, 0))
                     sound("move");
                 leftHeld = true;
                 repeatDelay = 3;
             }
-        } else if (EntrisClient.RIGHT.matches(event)) {
+        } else if (EntrisClient.RIGHT.matches(key, scan)) {
             if (!rightHeld) {
                 if (move(1, 0))
                     sound("move");
                 rightHeld = true;
                 repeatDelay = 3;
             }
-        } else if (EntrisClient.DOWN.matches(event)) {
+        } else if (EntrisClient.DOWN.matches(key, scan)) {
             downHeld = true;
-        } else if (EntrisClient.HARD_DROP.matches(event)) {
+        } else if (EntrisClient.HARD_DROP.matches(key, scan)) {
             while (move(0, -1)) ;
             place();
             sound("hard_drop");
             next();
-        } else if (EntrisClient.ROTATE_LEFT.matches(event)) {
+        } else if (EntrisClient.ROTATE_LEFT.matches(key, scan)) {
             rotate(1);
-        } else if (EntrisClient.ROTATE_RIGHT.matches(event) || EntrisClient.UP.matches(event)) {
+        } else if (EntrisClient.ROTATE_RIGHT.matches(key, scan) || EntrisClient.UP.matches(key, scan)) {
             rotate(-1);
-        } else if (EntrisClient.HOLD.matches(event)) {
+        } else if (EntrisClient.HOLD.matches(key, scan)) {
             hold();
         }
         return true;
     }
 
-    public void keyReleased(KeyEvent event) {
-        if (EntrisClient.LEFT.matches(event))
+    public void keyReleased(int key, int scan) {
+        if (EntrisClient.LEFT.matches(key, scan))
             leftHeld = false;
-        if (EntrisClient.RIGHT.matches(event))
+        if (EntrisClient.RIGHT.matches(key, scan))
             rightHeld = false;
-        if (EntrisClient.DOWN.matches(event))
+        if (EntrisClient.DOWN.matches(key, scan))
             downHeld = false;
     }
 
@@ -232,7 +230,7 @@ public class TetrisGame {
     }
 
     /** x, y is the bottom-left tile of the board. */
-    public void render(GuiGraphicsExtractor graphics, int x, int y) {
+    public void render(GuiGraphics graphics, int x, int y) {
         if (!started)
             return;
         for (int column = 0; column < 10; column++)
@@ -248,17 +246,17 @@ public class TetrisGame {
         piece(graphics, current, currentX, currentY, x, y, 1.0F);
     }
 
-    public void renderHold(GuiGraphicsExtractor graphics, int x, int y) {
+    public void renderHold(GuiGraphics graphics, int x, int y) {
         if (held != null)
             piece(graphics, held, 0, 0, x, y, 1.0F);
     }
 
-    public void renderNext(GuiGraphicsExtractor graphics, int x, int y) {
+    public void renderNext(GuiGraphics graphics, int x, int y) {
         if (running() && !bag.isEmpty())
             piece(graphics, new Tetromino(bag.peek()), 0, 0, x, y, 1.0F);
     }
 
-    private static void piece(GuiGraphicsExtractor graphics, Tetromino piece, int x, int y, int offsetX, int offsetY, float alpha) {
+    private static void piece(GuiGraphics graphics, Tetromino piece, int x, int y, int offsetX, int offsetY, float alpha) {
         for (int j = 0; j < piece.getTiles().length; j++) {
             for (int i = 0; i < piece.getTiles()[j].length; i++) {
                 Tile tile = piece.getTileAt(i, j);
@@ -268,8 +266,11 @@ public class TetrisGame {
         }
     }
 
-    private static void tile(GuiGraphicsExtractor graphics, Tile tile, int x, int y, float alpha) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TILES[tile.ordinal() - 1], x, y, 8, 8, alpha);
+    private static void tile(GuiGraphics graphics, Tile tile, int x, int y, float alpha) {
+        graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        graphics.blitSprite(TILES[tile.ordinal() - 1], x, y, 8, 8);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void sound(String name) {

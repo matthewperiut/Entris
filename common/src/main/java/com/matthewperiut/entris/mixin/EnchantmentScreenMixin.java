@@ -10,17 +10,16 @@ import com.matthewperiut.entris.client.EntrisScreen;
 import com.matthewperiut.entris.client.LevelInput;
 import com.matthewperiut.entris.client.ShowInventoryButton;
 import com.matthewperiut.entris.game.TetrisGame;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.PlainTextButton;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.EnchantmentMenu;
@@ -44,9 +43,9 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     @Unique
     private static final int ENTRIS$PAGE_SIZE = 11;
     @Unique
-    private static final Identifier ENTRIS$BACKGROUND = Entris.id("textures/gui/container/entris.png");
+    private static final ResourceLocation ENTRIS$BACKGROUND = Entris.id("textures/gui/container/entris.png");
     @Unique
-    private static final Identifier ENTRIS$INVENTORY = Entris.id("textures/gui/container/inventory.png");
+    private static final ResourceLocation ENTRIS$INVENTORY = Entris.id("textures/gui/container/inventory.png");
 
     @Unique
     private final List<AbstractWidget> entris$vanillaWidgets = new ArrayList<>();
@@ -139,8 +138,8 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
         entris$start.active = !entris$game.running() && entris$problem() == null && entris$level.number() > 0;
     }
 
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/EnchantmentMenu;getGoldCount()I"), cancellable = true)
-    private void entris$noVanillaHints(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/EnchantmentMenu;getGoldCount()I"), cancellable = true)
+    private void entris$noVanillaHints(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (!entris$left)
             ci.cancel();
     }
@@ -163,47 +162,46 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
         return null;
     }
 
-    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-    private void entris$background(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    @Inject(method = "renderBg", at = @At("HEAD"), cancellable = true)
+    private void entris$background(GuiGraphics graphics, float delta, int mouseX, int mouseY, CallbackInfo ci) {
         if (entris$left)
             return;
         ci.cancel();
-        super.extractBackground(graphics, mouseX, mouseY, delta);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, ENTRIS$BACKGROUND, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        graphics.blit(ENTRIS$BACKGROUND, leftPos, topPos, 0, 0, imageWidth, imageHeight, 256, 256);
         entris$game.render(graphics, leftPos + 92, topPos + 155);
         entris$game.renderHold(graphics, leftPos + 45, topPos + 33);
         if (entris$showInventory.open)
-            graphics.blit(RenderPipelines.GUI_TEXTURED, ENTRIS$INVENTORY, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+            graphics.blit(ENTRIS$INVENTORY, leftPos, topPos, 0, 0, imageWidth, imageHeight, 256, 256);
         else
             entris$game.renderNext(graphics, leftPos + 45, topPos + 134);
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         if (entris$left) {
-            super.extractLabels(graphics, mouseX, mouseY);
+            super.renderLabels(graphics, mouseX, mouseY);
             return;
         }
         int dark = 0xFF404040;
-        graphics.text(font, "Entris", titleLabelX + 18, titleLabelY, dark, false);
-        graphics.text(font, "HOLD:", titleLabelX + 5, titleLabelY + 17, dark, false);
+        graphics.drawString(font, "Entris", titleLabelX + 18, titleLabelY, dark, false);
+        graphics.drawString(font, "HOLD:", titleLabelX + 5, titleLabelY + 17, dark, false);
         if (entris$showInventory.open)
             return;
 
-        graphics.text(font, "How much XP?", titleLabelX, titleLabelY + 70, dark, false);
+        graphics.drawString(font, "How much XP?", titleLabelX, titleLabelY + 70, dark, false);
         String typed = entris$level.text().isEmpty() && entris$blink > 4 ? "_" : entris$level.text();
-        graphics.text(font, typed, titleLabelX, titleLabelY + 80, 0xFF55FFFF, false);
+        graphics.drawString(font, typed, titleLabelX, titleLabelY + 80, 0xFF55FFFF, false);
         int seconds = EntrisClient.config.secondsPerLevel() * entris$level.number();
-        graphics.text(font, "    LVL = " + entris$time(seconds), titleLabelX, titleLabelY + 80, dark, false);
+        graphics.drawString(font, "    LVL = " + entris$time(seconds), titleLabelX, titleLabelY + 80, dark, false);
 
         String problem = entris$problem();
         if (problem != null && !entris$game.running())
-            graphics.text(font, problem, titleLabelX, titleLabelY + 91, 0xFFFF5555, false);
+            graphics.drawString(font, problem, titleLabelX, titleLabelY + 91, 0xFFFF5555, false);
 
         if (entris$game.running())
-            graphics.text(font, "NEXT:", titleLabelX, titleLabelY + 118, dark, false);
-        graphics.text(font, "TIME: " + entris$time(entris$game.secondsLeft()), titleLabelX, titleLabelY + 130, dark, false);
-        graphics.text(font, "SCORE: " + entris$game.score, titleLabelX, titleLabelY + 139, dark, false);
+            graphics.drawString(font, "NEXT:", titleLabelX, titleLabelY + 118, dark, false);
+        graphics.drawString(font, "TIME: " + entris$time(entris$game.secondsLeft()), titleLabelX, titleLabelY + 130, dark, false);
+        graphics.drawString(font, "SCORE: " + entris$game.score, titleLabelX, titleLabelY + 139, dark, false);
     }
 
     @Unique
@@ -212,28 +210,28 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (entris$left || event.isEscape())
-            return super.keyPressed(event);
-        if (entris$picking && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (entris$left || key == InputConstants.KEY_ESCAPE)
+            return super.keyPressed(key, scan, modifiers);
+        if (entris$picking && (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)) {
             entris$submit();
             return true;
         }
         // Game keys come first so a binding shared with the inventory key does not close the screen.
-        if (entris$game.keyPressed(event))
+        if (entris$game.keyPressed(key, scan))
             return true;
-        if (minecraft.options.keyInventory.matches(event)) {
+        if (minecraft.options.keyInventory.matches(key, scan)) {
             onClose();
             return true;
         }
-        entris$level.input(event.key());
+        entris$level.input(key);
         return true;
     }
 
     @Override
-    public boolean keyReleased(KeyEvent event) {
-        entris$game.keyReleased(event);
-        return super.keyReleased(event);
+    public boolean keyReleased(int key, int scan, int modifiers) {
+        entris$game.keyReleased(key, scan);
+        return super.keyReleased(key, scan, modifiers);
     }
 
     @Override
@@ -313,7 +311,7 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     private void entris$pick(Holder<Enchantment> holder) {
         int cost = EntrisClient.config.pointsPerEnchant();
         int level = entris$chosen.getOrDefault(holder, 0);
-        if (minecraft.hasShiftDown()) {
+        if (Screen.hasShiftDown()) {
             entris$game.score += level * cost;
             entris$chosen.remove(holder);
         } else if (level < holder.value().getMaxLevel() && entris$game.score >= cost

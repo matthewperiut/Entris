@@ -14,7 +14,7 @@ public class EntrisClient {
     /** Last settings received from the server. */
     public static Payloads.Config config = EntrisConfig.DEFAULTS;
 
-    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Entris.id("entris"));
+    public static final String CATEGORY = "key.category.entris.entris";
     public static final List<KeyMapping> KEYS = new ArrayList<>();
 
     public static final KeyMapping LEFT = key("left", InputConstants.KEY_LEFT);
