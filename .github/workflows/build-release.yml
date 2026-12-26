@@ -52,7 +52,7 @@ jobs:
           dependencies: |
             fabric-api(required)
 
-      - name: Upload neoforge artifacts
+      - name: Upload forge/neoforge artifacts
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           modrinth-id: CvZHwpSu
@@ -62,9 +62,9 @@ jobs:
           curseforge-id: 1048573
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
 
-          name: '[${{ steps.props.outputs.minecraft_version }}] NeoForge ${{ steps.props.outputs.mod_version }}'
+          name: '[${{ steps.props.outputs.minecraft_version }}] Forge/NeoForge ${{ steps.props.outputs.mod_version }}'
           version: 'neoforge-${{ steps.props.outputs.minecraft_version }}-${{ steps.props.outputs.mod_version }}'
           files: neoforge/build/libs/!(*-sources).jar
           version-type: release
-          loaders: neoforge
+          loaders: forge neoforge
           game-versions: ${{ steps.props.outputs.game_versions }}
