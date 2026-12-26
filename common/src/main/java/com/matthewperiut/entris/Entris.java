@@ -1,6 +1,6 @@
 package com.matthewperiut.entris;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.nio.file.Path;
 
@@ -14,7 +14,7 @@ public class Entris {
         EntrisConfig.init(configDir);
     }
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    public static ResourceLocation id(String path) {
+        return new ResourceLocation(MOD_ID, path);
     }
 }

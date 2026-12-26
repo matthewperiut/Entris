@@ -1,9 +1,12 @@
 plugins {
-    id 'net.neoforged.moddev'
+    id 'net.neoforged.moddev.legacyforge'
 }
 
-neoForge {
-    version = rootProject.neoforge_version
+// NeoForge 1.20.1 is binary compatible with Forge 47, so one jar serves both.
+legacyForge {
+    enable {
+        neoForgeVersion = rootProject.neoforge_version
+    }
 
     runs {
         client { client() }
@@ -17,12 +20,25 @@ neoForge {
     }
 }
 
+mixin {
+    add sourceSets.main, 'entris.refmap.json'
+    config 'entris.mixins.json'
+}
+
+dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
 sourceSets.main.java.srcDir('../common/src/main/java')
 sourceSets.main.resources.srcDir('../common/src/main/resources')
 
 processResources {
     inputs.property 'version', project.version
-    filesMatching('META-INF/neoforge.mods.toml') {
+    filesMatching('META-INF/mods.toml') {
         expand version: project.version
     }
+}
+
+jar {
+    manifest.attributes('MixinConfigs': 'entris.mixins.json')
 }

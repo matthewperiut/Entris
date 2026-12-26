@@ -4,8 +4,6 @@ import com.matthewperiut.entris.client.EntrisScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +12,7 @@ public class EntrisClient {
     /** Last settings received from the server. */
     public static Payloads.Config config = EntrisConfig.DEFAULTS;
 
-    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Entris.id("entris"));
+    public static final String CATEGORY = "key.category.entris.entris";
     public static final List<KeyMapping> KEYS = new ArrayList<>();
 
     public static final KeyMapping LEFT = key("left", InputConstants.KEY_LEFT);
@@ -32,8 +30,8 @@ public class EntrisClient {
         return mapping;
     }
 
-    public static void send(CustomPacketPayload payload) {
-        Minecraft.getInstance().getConnection().send(new ServerboundCustomPayloadPacket(payload));
+    public static void send(Payloads.Message message) {
+        Payloads.toServer.accept(message);
     }
 
     private static EntrisScreen screen() {

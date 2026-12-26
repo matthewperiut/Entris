@@ -1,8 +1,6 @@
 package com.matthewperiut.entris;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 
@@ -12,17 +10,22 @@ import java.util.List;
 
 /** Rules shared by the client (what to offer) and the server (what to accept). */
 public class Enchantments {
-    public static List<Holder<Enchantment>> available(RegistryAccess registries, ItemStack stack, String disabled) {
-        List<Holder<Enchantment>> result = new ArrayList<>();
-        registries.lookupOrThrow(Registries.ENCHANTMENT).listElements().forEach(holder -> {
-            if (holder.value().canEnchant(stack) && !isDisabled(holder.getRegisteredName(), disabled))
-                result.add(holder);
-        });
+    public static List<Enchantment> available(ItemStack stack, String disabled) {
+        List<Enchantment> result = new ArrayList<>();
+        for (Enchantment enchantment : BuiltInRegistries.ENCHANTMENT) {
+            if (enchantment.canEnchant(stack) && !isDisabled(id(enchantment), disabled))
+                result.add(enchantment);
+        }
         return result;
     }
 
-    public static boolean compatible(Holder<Enchantment> wanted, Collection<Holder<Enchantment>> chosen) {
-        return chosen.stream().allMatch(other -> other.equals(wanted) || Enchantment.areCompatible(other, wanted));
+    /** Full namespace:path, so modded enchantments survive the trip to the server. */
+    public static String id(Enchantment enchantment) {
+        return String.valueOf(BuiltInRegistries.ENCHANTMENT.getKey(enchantment));
+    }
+
+    public static boolean compatible(Enchantment wanted, Collection<Enchantment> chosen) {
+        return chosen.stream().allMatch(other -> other == wanted || other.isCompatibleWith(wanted));
     }
 
     static boolean isDisabled(String id, String disabled) {

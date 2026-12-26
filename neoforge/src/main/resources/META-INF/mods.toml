@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[1,)"
+loaderVersion = "[47,)"
 issueTrackerURL = "https://github.com/matthewperiut/entris/issues"
 license = "MIT"
 
@@ -9,17 +9,11 @@ version = "${version}"
 displayName = "Entris"
 authors = "Slainlight"
 description = "More Exciting Enchanting"
-iconFile = "assets/entris/icon.png"
-
-[[mixins]]
-config = "entris.mixins.json"
+logoFile = "assets/entris/icon.png"
 
 [[dependencies.entris]]
 modId = "minecraft"
-type = "required"
-versionRange = "[26.1,26.2)"
-
-[[dependencies.entris]]
-modId = "neoforge"
-type = "required"
-versionRange = "[0,)"
+mandatory = true
+versionRange = "[1.20.1,1.20.2)"
+ordering = "NONE"
+side = "BOTH"

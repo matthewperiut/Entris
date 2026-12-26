@@ -2,10 +2,7 @@ package com.matthewperiut.entris;
 
 import com.matthewperiut.entris.Payloads.Config;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.EnchantmentMenu;
@@ -32,8 +29,8 @@ public class EntrisServer {
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 
-    public static void send(ServerPlayer player, CustomPacketPayload payload) {
-        player.connection.send(new ClientboundCustomPayloadPacket(payload));
+    public static void send(ServerPlayer player, Payloads.Message message) {
+        Payloads.toClient.accept(player, message);
     }
 
     /** True while an Entris game owns the item in this player's open table. */
@@ -67,7 +64,7 @@ public class EntrisServer {
             return;
         }
 
-        if (!player.hasInfiniteMaterials()) {
+        if (!player.getAbilities().instabuild) {
             ItemStack stack = menu.getSlot(0).getItem();
             if (levels > maxLevels(countBookShelves(player)) || stack.isEnchanted() || !stack.isEnchantable()
                     || stack.is(Items.BOOK) || menu.getGoldCount() < cost(levels) || player.experienceLevel < levels) {
@@ -112,15 +109,15 @@ public class EntrisServer {
 
         Config config = EntrisConfig.load();
         ItemStack stack = session.menu.getSlot(0).getItem();
-        Map<Holder<Enchantment>, Integer> chosen = new LinkedHashMap<>();
-        List<Holder<Enchantment>> available = Enchantments.available(player.level().registryAccess(), stack, config.disabledEnchantments());
+        Map<Enchantment, Integer> chosen = new LinkedHashMap<>();
+        List<Enchantment> available = Enchantments.available(stack, config.disabledEnchantments());
         long points = 0;
         for (String entry : requested) {
             String[] parts = entry.split(" ");
-            Holder<Enchantment> holder = available.stream()
-                    .filter(h -> h.getRegisteredName().equals(parts[0])).findFirst().orElse(null);
+            Enchantment holder = available.stream()
+                    .filter(h -> Enchantments.id(h).equals(parts[0])).findFirst().orElse(null);
             int level = parts.length == 2 && parts[1].matches("\\d{1,3}") ? Integer.parseInt(parts[1]) : 0;
-            if (holder == null || level < 1 || level > holder.value().getMaxLevel() || chosen.containsKey(holder)
+            if (holder == null || level < 1 || level > holder.getMaxLevel() || chosen.containsKey(holder)
                     || !Enchantments.compatible(holder, chosen.keySet())) {
                 send(player, new Payloads.Allow(false));
                 return;
@@ -135,7 +132,7 @@ public class EntrisServer {
 
         if (!chosen.isEmpty()) {
             chosen.forEach(stack::enchant);
-            if (!player.hasInfiniteMaterials())
+            if (!player.getAbilities().instabuild)
                 player.giveExperienceLevels(-cost(session.levels));
             session.menu.getSlot(0).setChanged();
         }
