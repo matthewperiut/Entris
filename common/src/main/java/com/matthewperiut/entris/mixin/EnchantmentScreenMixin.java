@@ -272,7 +272,7 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
 
     @Unique
     private void entris$rebuildList() {
-        entris$listWidgets.forEach(this::removeWidget);
+        entris$listWidgets.forEach(widget -> removeWidget(widget)); // not this::removeWidget: mixin cannot remap it, crashes NeoForge
         entris$listWidgets.clear();
         if (!entris$picking)
             return;
