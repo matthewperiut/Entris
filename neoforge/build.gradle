@@ -37,6 +37,11 @@ processResources {
     filesMatching('META-INF/mods.toml') {
         expand version: project.version
     }
+    // (Neo)Forge 1.20.1 runs on SRG names: without this line production crashes with "No refMap loaded".
+    // Added here, not in common, because Fabric has no refmap and would warn about it.
+    filesMatching('entris.mixins.json') {
+        filter { it.replace('"minVersion"', '"refmap": "entris.refmap.json",\n  "minVersion"') }
+    }
 }
 
 jar {
